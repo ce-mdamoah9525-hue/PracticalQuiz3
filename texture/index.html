@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solar System</title>
+  <script src="../script/aframe.min.js"></script>
+  <script>
+    /* Soft glow around the Sun (always faces the camera) */
+    AFRAME.registerComponent('sun-glow', {
+      schema: { size: { default: 26 }, color: { default: '255,170,60' } },
+      init: function () {
+        var c = document.createElement('canvas');
+        c.width = c.height = 256;
+        var g = c.getContext('2d');
+        var grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+        grad.addColorStop(0.0, 'rgba(' + this.data.color + ',1)');
+        grad.addColorStop(0.25, 'rgba(' + this.data.color + ',0.55)');
+        grad.addColorStop(0.5, 'rgba(' + this.data.color + ',0.15)');
+        grad.addColorStop(1.0, 'rgba(' + this.data.color + ',0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 256, 256);
+        var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: new THREE.CanvasTexture(c),
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          transparent: true
+        }));
+        sprite.scale.set(this.data.size, this.data.size, 1);
+        this.el.setObject3D('glow', sprite);
+      }
+    });
+
+    /* Maps the Saturn ring texture from the inner edge to the outer edge */
+    AFRAME.registerComponent('ring-uv', {
+      init: function () {
+        var el = this.el;
+        var apply = function () {
+          var mesh = el.getObject3D('mesh');
+          if (!mesh) return;
+          var geo = mesh.geometry;
+          var pos = geo.attributes.position, uv = geo.attributes.uv;
+          var inner = el.getAttribute('geometry').radiusInner;
+          var outer = el.getAttribute('geometry').radiusOuter;
+          var v = new THREE.Vector3();
+          for (var i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i);
+            uv.setXY(i, (v.length() - inner) / (outer - inner), 0.5);
+          }
+          uv.needsUpdate = true;
+        };
+        apply();
+        el.addEventListener('object3dset', apply);
+      }
+    });
+
+    /* Name label drawn on a canvas (always faces the viewer, works offline) */
+    AFRAME.registerComponent('label', {
+      schema: { text: { default: '' }, size: { default: 1 } },
+      init: function () {
+        var c = document.createElement('canvas');
+        c.width = 512; c.height = 128;
+        var g = c.getContext('2d');
+        g.font = '600 64px Arial, sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 12;
+        g.fillStyle = '#ffffff';
+        g.fillText(this.data.text, 256, 64);
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        var sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+        sprite.scale.set(4 * this.data.size, 1 * this.data.size, 1);
+        this.el.setObject3D('label', sprite);
+      }
+    });
+  </script>
+</head>
+<body>
+  <a-scene renderer="antialias: true; colorManagement: true" background="color: #000"
+           loading-screen="dotsColor: #ffb547; backgroundColor: #05060f">
+
+    <!-- Textures -->
+    <a-assets timeout="20000">
+      <img id="sky"     src="2k_stars_milky_way.jpg">
+      <img id="sun"     src="2k_sun.jpg">
+      <img id="mercury" src="2k_mercury.jpg">
+      <img id="venus"   src="2k_venus_atmosphere.jpg">
+      <img id="earth"   src="2k_earth_daymap.jpg">
+      <img id="moon"    src="2k_moon.jpg">
+      <img id="mars"    src="2k_mars.jpg">
+      <img id="jupiter" src="2k_jupiter.jpg">
+      <img id="saturn"  src="2k_saturn.jpg">
+      <img id="ring"    src="2k_saturn_ring_alpha.png">
+      <img id="uranus"  src="2k_uranus.jpg">
+      <img id="neptune" src="2k_neptune.jpg">
+    </a-assets>
+
+    <!-- Starry background -->
+    <a-sky src="#sky" radius="600" material="color: #b8c2ff"></a-sky>
+
+    <!-- Light from the Sun, plus soft fill light so every planet is visible -->
+    <a-entity light="type: ambient; color: #ffffff; intensity: 0.45"></a-entity>
+    <a-entity light="type: point; color: #fff4e0; intensity: 1.2; distance: 0"></a-entity>
+
+    <!-- SUN (large, on the left edge, as in Figure 1) -->
+    <a-sphere radius="10" segments-width="64" segments-height="64"
+              material="src: #sun; shader: flat"
+              animation="property: rotation; to: 0 360 0; loop: true; dur: 60000; easing: linear"></a-sphere>
+    <a-entity sun-glow="size: 34"></a-entity>
+    <a-entity sun-glow="size: 60; color: 255,110,30"></a-entity>
+    <a-entity label="text: SUN; size: 3" position="4.15 -13.0 11"></a-entity>
+
+    <!-- Orbit paths around the Sun -->
+    <a-ring radius-inner="16.22" radius-outer="16.32" segments-theta="180" material="shader: flat; color: #c9d4ff; opacity: 0.35; transparent: true; side: double"></a-ring>
+    <a-ring radius-inner="21.33" radius-outer="21.43" segments-theta="180" material="shader: flat; color: #c9d4ff; opacity: 0.35; transparent: true; side: double"></a-ring>
+    <a-ring radius-inner="25.97" radius-outer="26.07" segments-theta="180" material="shader: flat; color: #c9d4ff; opacity: 0.35; transparent: true; side: double"></a-ring>
+    <a-ring radius-inner="30.72" radius-outer="30.82" segments-theta="180" material="shader: flat; color: #c9d4ff; opacity: 0.35; transparent: true; side: double"></a-ring>
+    <a-ring radius-inner="37.27" radius-outer="37.37" segments-theta="180" material="shader: flat; color: #c9d4ff; opacity: 0.35; transparent: true; side: double"></a-ring>
+    <a-ring radius-inner="45.58" radius-outer="45.68" segments-theta="180" material="shader: flat; color: #c9d4ff; opacity: 0.35; transparent: true; side: double"></a-ring>
+    <a-ring radius-inner="50.85" radius-outer="50.95" segments-theta="180" material="shader: flat; color: #c9d4ff; opacity: 0.35; transparent: true; side: double"></a-ring>
+    <a-ring radius-inner="55.40" radius-outer="55.50" segments-theta="180" material="shader: flat; color: #c9d4ff; opacity: 0.35; transparent: true; side: double"></a-ring>
+
+    <!-- MERCURY -->
+    <a-entity animation="property: rotation; from: 0 0 -19.4; to: 0 0 340.6; loop: true; dur: 8000; easing: linear">
+      <a-entity position="16.27 0 0" animation="property: rotation; from: 0 0 19.4; to: 0 0 -340.6; loop: true; dur: 8000; easing: linear">
+        <a-sphere radius="2.0" segments-width="48" segments-height="48" material="src: #mercury; roughness: 1" animation="property: rotation; to: 0 360 0; loop: true; dur: 20000; easing: linear"></a-sphere>
+        <a-entity label="text: MERCURY; size: 2.6" position="0 -3.35 2.5"></a-entity>
+      </a-entity>
+    </a-entity>
+    <!-- VENUS -->
+    <a-entity animation="property: rotation; from: 0 0 17.4; to: 0 0 377.4; loop: true; dur: 13000; easing: linear">
+      <a-entity position="21.38 0 0" animation="property: rotation; from: 0 0 -17.4; to: 0 0 -377.4; loop: true; dur: 13000; easing: linear">
+        <a-sphere radius="2.6" segments-width="48" segments-height="48" material="src: #venus; roughness: 1" animation="property: rotation; to: 0 360 0; loop: true; dur: 40000; easing: linear"></a-sphere>
+        <a-entity label="text: VENUS; size: 2.6" position="0 3.55 3.1"></a-entity>
+      </a-entity>
+    </a-entity>
+    <!-- EARTH -->
+    <a-entity animation="property: rotation; from: 0 0 -2.2; to: 0 0 357.8; loop: true; dur: 20000; easing: linear">
+      <a-entity position="26.02 0 0" animation="property: rotation; from: 0 0 2.2; to: 0 0 -357.8; loop: true; dur: 20000; easing: linear">
+        <a-sphere radius="2.85" segments-width="48" segments-height="48" material="src: #earth; roughness: 1" animation="property: rotation; to: 0 360 0; loop: true; dur: 6000; easing: linear"></a-sphere>
+        <!-- MOON -->
+        <a-entity animation="property: rotation; from: 0 0 70.4; to: 0 0 430.4; loop: true; dur: 4000; easing: linear">
+          <a-entity position="4.62 0 0" animation="property: rotation; from: 0 0 -70.4; to: 0 0 -430.4; loop: true; dur: 4000; easing: linear">
+            <a-sphere radius="0.75" material="src: #moon; roughness: 1"></a-sphere>
+            <a-entity label="text: MOON; size: 2.4" position="0 1.5 0.5"></a-entity>
+          </a-entity>
+        </a-entity>
+        <a-entity label="text: EARTH; size: 2.6" position="0 -4.5 3.35"></a-entity>
+      </a-entity>
+    </a-entity>
+    <!-- MARS -->
+    <a-entity animation="property: rotation; from: 0 0 -14.4; to: 0 0 345.6; loop: true; dur: 30000; easing: linear">
+      <a-entity position="30.77 0 0" animation="property: rotation; from: 0 0 14.4; to: 0 0 -345.6; loop: true; dur: 30000; easing: linear">
+        <a-sphere radius="1.75" segments-width="48" segments-height="48" material="src: #mars; roughness: 1" animation="property: rotation; to: 0 360 0; loop: true; dur: 6500; easing: linear"></a-sphere>
+        <a-entity label="text: MARS; size: 2.6" position="0 -2.75 2.25"></a-entity>
+      </a-entity>
+    </a-entity>
+    <!-- JUPITER -->
+    <a-entity animation="property: rotation; from: 0 0 7.5; to: 0 0 367.5; loop: true; dur: 60000; easing: linear">
+      <a-entity position="37.32 0 0" animation="property: rotation; from: 0 0 -7.5; to: 0 0 -367.5; loop: true; dur: 60000; easing: linear">
+        <a-sphere radius="4.75" segments-width="48" segments-height="48" material="src: #jupiter; roughness: 1" animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-sphere>
+        <a-entity label="text: JUPITER; size: 2.6" position="0 -6.15 5.25"></a-entity>
+      </a-entity>
+    </a-entity>
+    <!-- SATURN -->
+    <a-entity animation="property: rotation; from: 0 0 21.9; to: 0 0 381.9; loop: true; dur: 85000; easing: linear">
+      <a-entity position="45.63 0 0" animation="property: rotation; from: 0 0 -21.9; to: 0 0 -381.9; loop: true; dur: 85000; easing: linear">
+        <a-entity rotation="32 0 -20">
+          <a-sphere radius="3.1" segments-width="64" segments-height="64" material="src: #saturn; roughness: 1" animation="property: rotation; to: 0 360 0; loop: true; dur: 4500; easing: linear"></a-sphere>
+          <a-ring rotation="-90 0 0" radius-inner="3.88" radius-outer="7.13" segments-theta="128" ring-uv
+                  material="src: #ring; side: double; transparent: true; alphaTest: 0.05; roughness: 1"></a-ring>
+        </a-entity>
+        <a-entity label="text: SATURN; size: 2.6" position="0 -4.85 3.6"></a-entity>
+      </a-entity>
+    </a-entity>
+    <!-- URANUS -->
+    <a-entity animation="property: rotation; from: 0 0 -4.4; to: 0 0 355.6; loop: true; dur: 110000; easing: linear">
+      <a-entity position="50.9 0 0" animation="property: rotation; from: 0 0 4.4; to: 0 0 -355.6; loop: true; dur: 110000; easing: linear">
+        <a-sphere radius="2.25" segments-width="48" segments-height="48" material="src: #uranus; roughness: 1" animation="property: rotation; to: 0 360 0; loop: true; dur: 7000; easing: linear"></a-sphere>
+        <a-entity label="text: URANUS; size: 2.6" position="0 -3.6 2.75"></a-entity>
+      </a-entity>
+    </a-entity>
+    <!-- NEPTUNE -->
+    <a-entity animation="property: rotation; from: 0 0 13.6; to: 0 0 373.6; loop: true; dur: 140000; easing: linear">
+      <a-entity position="55.45 0 0" animation="property: rotation; from: 0 0 -13.6; to: 0 0 -373.6; loop: true; dur: 140000; easing: linear">
+        <a-sphere radius="2.25" segments-width="48" segments-height="48" material="src: #neptune; roughness: 1" animation="property: rotation; to: 0 360 0; loop: true; dur: 6800; easing: linear"></a-sphere>
+        <a-entity label="text: NEPTUNE; size: 2.6" position="0 3.9 2.75"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- Camera: opens on the same view as Figure 1 -->
+    <a-entity position="29.12 0.38 73.2">
+      <a-camera user-height="0" fov="30" wasd-controls="acceleration: 120" look-controls="reverseMouseDrag: false"></a-camera>
+    </a-entity>
+
+  </a-scene>
+</body>
+</html>
